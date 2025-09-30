@@ -21,24 +21,13 @@ export function useWebSocket() {
 
   const connect = async () => {
     try {
-      // Get authentication token
-      const token = localStorage.getItem('auth-token');
-      if (!token) {
-        console.warn('No authentication token found for WebSocket connection');
-        return;
-      }
-      
       // Fetch server configuration to get the correct WebSocket URL
       let wsBaseUrl;
       try {
-        const configResponse = await fetch('/api/config', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const configResponse = await fetch('/api/config');
         const config = await configResponse.json();
         wsBaseUrl = config.wsUrl;
-        
+
         // If the config returns localhost but we're not on localhost, use current host but with API server port
         if (wsBaseUrl.includes('localhost') && !window.location.hostname.includes('localhost')) {
           console.warn('Config returned localhost, using current host with API server port instead');
@@ -54,9 +43,9 @@ export function useWebSocket() {
         const apiPort = window.location.port === '3001' ? '3002' : window.location.port;
         wsBaseUrl = `${protocol}//${window.location.hostname}:${apiPort}`;
       }
-      
-      // Include token in WebSocket URL as query parameter
-      const wsUrl = `${wsBaseUrl}/ws?token=${encodeURIComponent(token)}`;
+
+      // WebSocket URL without token
+      const wsUrl = `${wsBaseUrl}/ws`;
       const websocket = new WebSocket(wsUrl);
 
       websocket.onopen = () => {

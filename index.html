@@ -30,8 +30,11 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     
-    <!-- Service Worker Registration -->
+    <!-- Service Worker Registration - Temporarily Disabled -->
     <script>
+      // Service Worker temporarily disabled due to caching issues after removing authentication
+      console.log('Service Worker temporarily disabled');
+      /*
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
@@ -43,6 +46,7 @@
             });
         });
       }
+      */
     </script>
   </body>
 </html>
