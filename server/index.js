@@ -1033,8 +1033,13 @@ app.post('/api/projects/:projectName/upload-images',  async (req, res) => {
     }
 });
 
-// Serve React app for all other routes
+// Serve React app for all other routes (but exclude API and WebSocket paths)
 app.get('*', (req, res) => {
+  // Don't redirect API and WebSocket paths
+  if (req.path.startsWith('/api/') || req.path === '/ws' || req.path === '/shell') {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
   if (process.env.NODE_ENV === 'production') {
     res.sendFile(path.join(__dirname, '../dist/index.html'));
   } else {

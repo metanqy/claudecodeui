@@ -729,7 +729,7 @@ function App() {
       <WebSocketProvider>
         <TasksSettingsProvider>
           <TaskMasterProvider>
-            <Router>
+            <Router basename="/cc-ui">
               <Routes>
                 <Route path="/" element={<AppContent />} />
                 <Route path="/session/:sessionId" element={<AppContent />} />
