@@ -226,7 +226,7 @@ function AppContent() {
       // Always fetch Cursor sessions for each project so we can combine views
       for (let project of data) {
         try {
-          const url = `/api/cursor/sessions?projectPath=${encodeURIComponent(project.fullPath || project.path)}`;
+          const url = `cursor/sessions?projectPath=${encodeURIComponent(project.fullPath || project.path)}`;
           const cursorResponse = await authenticatedFetch(url);
           if (cursorResponse.ok) {
             const cursorData = await cursorResponse.json();

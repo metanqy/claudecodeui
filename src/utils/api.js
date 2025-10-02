@@ -1,10 +1,15 @@
+import { getApiUrl } from '../config/api';
+
 // Utility function for API calls
 export const authenticatedFetch = (url, options = {}) => {
   const defaultHeaders = {
     'Content-Type': 'application/json',
   };
 
-  return fetch(url, {
+  // Use the API configuration to construct the full URL
+  const fullUrl = getApiUrl(url);
+
+  return fetch(fullUrl, {
     ...options,
     headers: {
       ...defaultHeaders,
@@ -16,10 +21,10 @@ export const authenticatedFetch = (url, options = {}) => {
 // API endpoints
 export const api = {
   // API endpoints
-  config: () => authenticatedFetch('/api/config'),
-  projects: () => authenticatedFetch('/api/projects'),
-  sessions: (projectName, limit = 5, offset = 0) => 
-    authenticatedFetch(`/api/projects/${projectName}/sessions?limit=${limit}&offset=${offset}`),
+  config: () => authenticatedFetch('config'),
+  projects: () => authenticatedFetch('projects'),
+  sessions: (projectName, limit = 5, offset = 0) =>
+    authenticatedFetch(`projects/${projectName}/sessions?limit=${limit}&offset=${offset}`),
   sessionMessages: (projectName, sessionId, limit = null, offset = 0) => {
     const params = new URLSearchParams();
     if (limit !== null) {
@@ -27,38 +32,38 @@ export const api = {
       params.append('offset', offset);
     }
     const queryString = params.toString();
-    const url = `/api/projects/${projectName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`;
+    const url = `projects/${projectName}/sessions/${sessionId}/messages${queryString ? `?${queryString}` : ''}`;
     return authenticatedFetch(url);
   },
   renameProject: (projectName, displayName) =>
-    authenticatedFetch(`/api/projects/${projectName}/rename`, {
+    authenticatedFetch(`projects/${projectName}/rename`, {
       method: 'PUT',
       body: JSON.stringify({ displayName }),
     }),
   deleteSession: (projectName, sessionId) =>
-    authenticatedFetch(`/api/projects/${projectName}/sessions/${sessionId}`, {
+    authenticatedFetch(`projects/${projectName}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
   deleteProject: (projectName) =>
-    authenticatedFetch(`/api/projects/${projectName}`, {
+    authenticatedFetch(`projects/${projectName}`, {
       method: 'DELETE',
     }),
   createProject: (path) =>
-    authenticatedFetch('/api/projects/create', {
+    authenticatedFetch('projects/create', {
       method: 'POST',
       body: JSON.stringify({ path }),
     }),
   readFile: (projectName, filePath) =>
-    authenticatedFetch(`/api/projects/${projectName}/file?filePath=${encodeURIComponent(filePath)}`),
+    authenticatedFetch(`projects/${projectName}/file?filePath=${encodeURIComponent(filePath)}`),
   saveFile: (projectName, filePath, content) =>
-    authenticatedFetch(`/api/projects/${projectName}/file`, {
+    authenticatedFetch(`projects/${projectName}/file`, {
       method: 'PUT',
       body: JSON.stringify({ filePath, content }),
     }),
   getFiles: (projectName) =>
-    authenticatedFetch(`/api/projects/${projectName}/files`),
+    authenticatedFetch(`projects/${projectName}/files`),
   transcribe: (formData) =>
-    authenticatedFetch('/api/transcribe', {
+    authenticatedFetch('transcribe', {
       method: 'POST',
       body: formData,
       headers: {}, // Let browser set Content-Type for FormData
@@ -67,52 +72,52 @@ export const api = {
   // TaskMaster endpoints
   taskmaster: {
     // Initialize TaskMaster in a project
-    init: (projectName) => 
-      authenticatedFetch(`/api/taskmaster/init/${projectName}`, {
+    init: (projectName) =>
+      authenticatedFetch(`taskmaster/init/${projectName}`, {
         method: 'POST',
       }),
-    
+
     // Add a new task
     addTask: (projectName, { prompt, title, description, priority, dependencies }) =>
-      authenticatedFetch(`/api/taskmaster/add-task/${projectName}`, {
+      authenticatedFetch(`taskmaster/add-task/${projectName}`, {
         method: 'POST',
         body: JSON.stringify({ prompt, title, description, priority, dependencies }),
       }),
-    
+
     // Parse PRD to generate tasks
     parsePRD: (projectName, { fileName, numTasks, append }) =>
-      authenticatedFetch(`/api/taskmaster/parse-prd/${projectName}`, {
+      authenticatedFetch(`taskmaster/parse-prd/${projectName}`, {
         method: 'POST',
         body: JSON.stringify({ fileName, numTasks, append }),
       }),
 
     // Get available PRD templates
     getTemplates: () =>
-      authenticatedFetch('/api/taskmaster/prd-templates'),
+      authenticatedFetch('taskmaster/prd-templates'),
 
     // Apply a PRD template
     applyTemplate: (projectName, { templateId, fileName, customizations }) =>
-      authenticatedFetch(`/api/taskmaster/apply-template/${projectName}`, {
+      authenticatedFetch(`taskmaster/apply-template/${projectName}`, {
         method: 'POST',
         body: JSON.stringify({ templateId, fileName, customizations }),
       }),
 
     // Update a task
     updateTask: (projectName, taskId, updates) =>
-      authenticatedFetch(`/api/taskmaster/update-task/${projectName}/${taskId}`, {
+      authenticatedFetch(`taskmaster/update-task/${projectName}/${taskId}`, {
         method: 'PUT',
         body: JSON.stringify(updates),
       }),
   },
-  
+
   // Browse filesystem for project suggestions
   browseFilesystem: (dirPath = null) => {
     const params = new URLSearchParams();
     if (dirPath) params.append('path', dirPath);
-    
-    return authenticatedFetch(`/api/browse-filesystem?${params}`);
+
+    return authenticatedFetch(`browse-filesystem?${params}`);
   },
 
   // Generic GET method for any endpoint
-  get: (endpoint) => authenticatedFetch(`/api${endpoint}`),
+  get: (endpoint) => authenticatedFetch(endpoint),
 };

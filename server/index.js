@@ -8,23 +8,73 @@ import { dirname } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// Load environment variables from .env file with enhanced security
 try {
     const envPath = path.join(__dirname, '../.env');
-    const envFile = fs.readFileSync(envPath, 'utf8');
-    envFile.split('\n').forEach(line => {
-        const trimmedLine = line.trim();
-        if (trimmedLine && !trimmedLine.startsWith('#')) {
-            const [key, ...valueParts] = trimmedLine.split('=');
-            if (key && valueParts.length > 0 && !process.env[key]) {
-                process.env[key] = valueParts.join('=').trim();
+    if (fs.existsSync(envPath)) {
+        const envFile = fs.readFileSync(envPath, 'utf8');
+        let loadedCount = 0;
+
+        envFile.split('\n').forEach(line => {
+            const trimmedLine = line.trim();
+            if (trimmedLine && !trimmedLine.startsWith('#')) {
+                const [key, ...valueParts] = trimmedLine.split('=');
+                if (key && valueParts.length > 0 && !process.env[key]) {
+                    // 验证键名格式 - 只允许大写字母、数字和下划线，且必须以字母或下划线开头
+                    if (/^[A-Z_][A-Z0-9_]*$/.test(key)) {
+                        const value = valueParts.join('=').trim();
+                        // 基本值验证 - 移除潜在的恶意字符
+                        const cleanValue = value.replace(/[\r\n\t]/g, '').trim();
+                        process.env[key] = cleanValue;
+                        loadedCount++;
+                    } else {
+                        console.warn(`⚠️  Invalid environment variable name: ${key}`);
+                    }
+                }
             }
-        }
-    });
+        });
+        console.log(`✅ Loaded ${loadedCount} environment variables from: .env`);
+    }
 } catch (e) {
     console.log('No .env file found or error reading it:', e.message);
 }
 
-console.log('PORT from env:', process.env.PORT);
+// Configuration validation functions
+function validatePath(path, name) {
+    if (path && !path.startsWith('/')) {
+        throw new Error(`${name} must start with /: ${path}`);
+    }
+    // 确保路径格式正确（不以斜杠结尾，除非是根路径）
+    if (path && path.length > 1 && path.endsWith('/')) {
+        console.warn(`⚠️  ${name} should not end with /: ${path}`);
+    }
+    return path;
+}
+
+function validatePort(port, name) {
+    const portNum = parseInt(port);
+    if (isNaN(portNum) || portNum < 1 || portNum > 65535) {
+        throw new Error(`${name} must be a valid port number (1-65535): ${port}`);
+    }
+    return portNum;
+}
+
+// Get deployment path configuration with validation
+const BASE_PATH = validatePath(process.env.VITE_BASE_PATH || '', 'VITE_BASE_PATH');
+const API_BASE_PATH = validatePath(process.env.API_BASE_PATH || '/api', 'API_BASE_PATH');
+const WS_BASE_PATH = validatePath(process.env.WS_BASE_PATH || '', 'WS_BASE_PATH');
+const PORT = validatePort(process.env.PORT || 3001, 'PORT');
+
+// Validate path consistency
+if (BASE_PATH && API_BASE_PATH === '/api') {
+    console.warn('⚠️  Using default API path /api with custom base path. Consider setting a unique API_BASE_PATH.');
+}
+
+console.log(`🚀 Server Configuration:`);
+console.log(`  Base Path: ${BASE_PATH || '/'}`);
+console.log(`  API Base: ${API_BASE_PATH}`);
+console.log(`  WebSocket Base: ${WS_BASE_PATH || '/'}`);
+console.log(`  Server Port: ${PORT}`);
 
 import express from 'express';
 import { WebSocketServer } from 'ws';
@@ -151,44 +201,122 @@ const wss = new WebSocketServer({
 // Make WebSocket server available to routes
 app.locals.wss = wss;
 
-app.use(cors());
+// Enhanced CORS configuration for sub-path deployment
+app.use(cors({
+    origin: function (origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl requests)
+        if (!origin) return callback(null, true);
+
+        // Allow localhost and local network
+        if (origin.includes('localhost') || origin.includes('127.0.0.1') || origin.includes('192.168.')) {
+            return callback(null, true);
+        }
+
+        // Allow specific domains
+        const allowedOrigins = [
+            'deltamind.woa.com',
+            '21.91.39.62'
+        ];
+
+        if (allowedOrigins.some(allowedOrigin => origin.includes(allowedOrigin))) {
+            return callback(null, true);
+        }
+
+        // Allow subdomains of allowed origins
+        if (origin.match(/.*\.woa\.com$/)) {
+            return callback(null, true);
+        }
+
+        callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Upgrade', 'Connection'],
+    exposedHeaders: ['X-Total-Count', 'X-Page-Count']
+}));
+
 app.use(express.json());
 
 // Optional API key validation (if configured)
-app.use('/api', validateApiKey);
+app.use(API_BASE_PATH, validateApiKey);
 
 // Git API Routes
-app.use('/api/git', gitRoutes);
+app.use(`${API_BASE_PATH}/git`, gitRoutes);
 
 // MCP API Routes
-app.use('/api/mcp', mcpRoutes);
+app.use(`${API_BASE_PATH}/mcp`, mcpRoutes);
 
 // Cursor API Routes
-app.use('/api/cursor', cursorRoutes);
+app.use(`${API_BASE_PATH}/cursor`, cursorRoutes);
 
 // TaskMaster API Routes
-app.use('/api/taskmaster', taskmasterRoutes);
+app.use(`${API_BASE_PATH}/taskmaster`, taskmasterRoutes);
 
 // MCP utilities
-app.use('/api/mcp-utils', mcpUtilsRoutes);
+app.use(`${API_BASE_PATH}/mcp-utils`, mcpUtilsRoutes);
 
-// Static files served after API routes
-app.use(express.static(path.join(__dirname, '../dist')));
+// Serve package.json for import requests
+app.get('/package.json', (req, res) => {
+  res.json({
+    "name": "@siteboon/claude-code-ui",
+    "version": "1.8.10",
+    "type": "module",
+    "main": "server/index.js",
+    "exports": {
+      ".": "./server/index.js"
+    }
+  });
+});
+
+// Static files served after API routes - serve with base path if configured
+if (process.env.NODE_ENV === 'production') {
+    if (BASE_PATH) {
+        app.use(BASE_PATH, express.static(path.join(__dirname, '../dist')));
+    } else {
+        app.use(express.static(path.join(__dirname, '../dist')));
+    }
+} else {
+    // In development, redirect to Vite dev server for static files
+    if (BASE_PATH) {
+        app.get(`${BASE_PATH}*`, (req, res) => {
+            // Redirect to Vite dev server
+            res.redirect(`http://localhost:${process.env.VITE_PORT || 5173}${req.originalUrl}`);
+        });
+    }
+    // Also handle root static files
+    app.get('/favicon.*', (req, res) => {
+        res.redirect(`http://localhost:${process.env.VITE_PORT || 5173}${req.originalUrl}`);
+    });
+    app.get('/manifest.json', (req, res) => {
+        res.redirect(`http://localhost:${process.env.VITE_PORT || 5173}${req.originalUrl}`);
+    });
+    app.get('/package.json', (req, res) => {
+        res.json({
+            "name": "@siteboon/claude-code-ui",
+            "version": "1.8.10",
+            "type": "module",
+            "main": "server/index.js",
+            "exports": {
+                ".": "./server/index.js"
+            }
+        });
+    });
+}
 
 // API Routes
-app.get('/api/config', (req, res) => {
+app.get(`${API_BASE_PATH}/config`, (req, res) => {
     const host = req.headers.host || `${req.hostname}:${PORT}`;
     const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'wss' : 'ws';
 
-    console.log('Config API called - Returning host:', host, 'Protocol:', protocol);
+    console.log('Config API called - Returning host:', host, 'Protocol:', protocol, 'Base path:', WS_BASE_PATH);
 
     res.json({
         serverPort: PORT,
-        wsUrl: `${protocol}://${host}`
+        wsUrl: `${protocol}://${host}${WS_BASE_PATH}`
     });
 });
 
-app.get('/api/projects', async (req, res) => {
+app.get(`${API_BASE_PATH}/projects`, async (req, res) => {
     try {
         const projects = await getProjects();
         res.json(projects);
@@ -197,7 +325,7 @@ app.get('/api/projects', async (req, res) => {
     }
 });
 
-app.get('/api/projects/:projectName/sessions', async (req, res) => {
+app.get(`${API_BASE_PATH}/projects/:projectName/sessions`, async (req, res) => {
     try {
         const { limit = 5, offset = 0 } = req.query;
         const result = await getSessions(req.params.projectName, parseInt(limit), parseInt(offset));
@@ -208,7 +336,7 @@ app.get('/api/projects/:projectName/sessions', async (req, res) => {
 });
 
 // Get messages for a specific session
-app.get('/api/projects/:projectName/sessions/:sessionId/messages', async (req, res) => {
+app.get(`${API_BASE_PATH}/projects/:projectName/sessions/:sessionId/messages`, async (req, res) => {
     try {
         const { projectName, sessionId } = req.params;
         const { limit, offset } = req.query;
@@ -233,7 +361,7 @@ app.get('/api/projects/:projectName/sessions/:sessionId/messages', async (req, r
 });
 
 // Rename project endpoint
-app.put('/api/projects/:projectName/rename', async (req, res) => {
+app.put(`${API_BASE_PATH}/projects/:projectName/rename`, async (req, res) => {
     try {
         const { displayName } = req.body;
         await renameProject(req.params.projectName, displayName);
@@ -244,7 +372,7 @@ app.put('/api/projects/:projectName/rename', async (req, res) => {
 });
 
 // Delete session endpoint
-app.delete('/api/projects/:projectName/sessions/:sessionId',  async (req, res) => {
+app.delete(`${API_BASE_PATH}/projects/:projectName/sessions/:sessionId`,  async (req, res) => {
     try {
         const { projectName, sessionId } = req.params;
         await deleteSession(projectName, sessionId);
@@ -255,7 +383,7 @@ app.delete('/api/projects/:projectName/sessions/:sessionId',  async (req, res) =
 });
 
 // Delete project endpoint (only if empty)
-app.delete('/api/projects/:projectName',  async (req, res) => {
+app.delete(`${API_BASE_PATH}/projects/:projectName`,  async (req, res) => {
     try {
         const { projectName } = req.params;
         await deleteProject(projectName);
@@ -266,7 +394,7 @@ app.delete('/api/projects/:projectName',  async (req, res) => {
 });
 
 // Create project endpoint
-app.post('/api/projects/create',  async (req, res) => {
+app.post(`${API_BASE_PATH}/projects/create`,  async (req, res) => {
     try {
         const { path: projectPath } = req.body;
 
@@ -283,7 +411,7 @@ app.post('/api/projects/create',  async (req, res) => {
 });
 
 // Browse filesystem endpoint for project suggestions - uses existing getFileTree
-app.get('/api/browse-filesystem',  async (req, res) => {    
+app.get(`${API_BASE_PATH}/browse-filesystem`,  async (req, res) => {    
     try {
         const { path: dirPath } = req.query;
         
@@ -343,7 +471,7 @@ app.get('/api/browse-filesystem',  async (req, res) => {
 });
 
 // Read file content endpoint
-app.get('/api/projects/:projectName/file',  async (req, res) => {
+app.get(`${API_BASE_PATH}/projects/:projectName/file`,  async (req, res) => {
     try {
         const { projectName } = req.params;
         const { filePath } = req.query;
@@ -372,7 +500,7 @@ app.get('/api/projects/:projectName/file',  async (req, res) => {
 });
 
 // Serve binary file content endpoint (for images, etc.)
-app.get('/api/projects/:projectName/files/content',  async (req, res) => {
+app.get(`${API_BASE_PATH}/projects/:projectName/files/content`,  async (req, res) => {
     try {
         const { projectName } = req.params;
         const { path: filePath } = req.query;
@@ -418,7 +546,7 @@ app.get('/api/projects/:projectName/files/content',  async (req, res) => {
 });
 
 // Save file content endpoint
-app.put('/api/projects/:projectName/file',  async (req, res) => {
+app.put(`${API_BASE_PATH}/projects/:projectName/file`,  async (req, res) => {
     try {
         const { projectName } = req.params;
         const { filePath, content } = req.body;
@@ -465,7 +593,7 @@ app.put('/api/projects/:projectName/file',  async (req, res) => {
     }
 });
 
-app.get('/api/projects/:projectName/files',  async (req, res) => {
+app.get(`${API_BASE_PATH}/projects/:projectName/files`,  async (req, res) => {
     try {
 
         // Using fsPromises from import
@@ -505,13 +633,22 @@ wss.on('connection', (ws, request) => {
     const urlObj = new URL(url, 'http://localhost');
     const pathname = urlObj.pathname;
 
-    if (pathname === '/shell') {
+    // Handle WebSocket paths with improved base path support
+    const trimmedPathname = WS_BASE_PATH && pathname.startsWith(WS_BASE_PATH)
+        ? pathname.slice(WS_BASE_PATH.length)
+        : pathname;
+
+    // Validate and route WebSocket connections
+    if (trimmedPathname === '/shell') {
+        console.log('🐚 Shell WebSocket connected from:', pathname);
         handleShellConnection(ws);
-    } else if (pathname === '/ws') {
+    } else if (trimmedPathname === '/ws') {
+        console.log('💬 Chat WebSocket connected from:', pathname);
         handleChatConnection(ws);
     } else {
-        console.log('❌ Unknown WebSocket path:', pathname);
-        ws.close();
+        console.log('❌ Unknown WebSocket path:', pathname, 'trimmed:', trimmedPathname);
+        console.log('   Expected: /ws or /shell', WS_BASE_PATH ? `(with base: ${WS_BASE_PATH})` : '');
+        ws.close(1000, 'Invalid WebSocket path');
     }
 });
 
@@ -800,7 +937,7 @@ function handleShellConnection(ws) {
     });
 }
 // Audio transcription endpoint
-app.post('/api/transcribe',  async (req, res) => {
+app.post(`${API_BASE_PATH}/transcribe`,  async (req, res) => {
     try {
         const multer = (await import('multer')).default;
         const upload = multer({ storage: multer.memoryStorage() });
@@ -949,7 +1086,7 @@ Agent instructions:`;
 });
 
 // Image upload endpoint
-app.post('/api/projects/:projectName/upload-images',  async (req, res) => {
+app.post(`${API_BASE_PATH}/projects/:projectName/upload-images`,  async (req, res) => {
     try {
         const multer = (await import('multer')).default;
         const path = (await import('path')).default;
@@ -1036,7 +1173,8 @@ app.post('/api/projects/:projectName/upload-images',  async (req, res) => {
 // Serve React app for all other routes (but exclude API and WebSocket paths)
 app.get('*', (req, res) => {
   // Don't redirect API and WebSocket paths
-  if (req.path.startsWith('/api/') || req.path === '/ws' || req.path === '/shell') {
+  const apiPath = API_BASE_PATH === '/api' ? '/api/' : `${API_BASE_PATH}/`;
+  if (req.path.startsWith(apiPath) || req.path === '/ws' || req.path === '/shell') {
     return res.status(404).json({ error: 'Not found' });
   }
 
@@ -1128,8 +1266,6 @@ async function getFileTree(dirPath, maxDepth = 3, currentDepth = 0, showHidden =
         return a.name.localeCompare(b.name);
     });
 }
-
-const PORT = process.env.PORT || 3001;
 
 // Initialize database and start server
 async function startServer() {

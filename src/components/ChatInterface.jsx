@@ -18,6 +18,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { getApiUrl } from '../config/api';
 import { useDropzone } from 'react-dropzone';
 import TodoList from './TodoList';
 import ClaudeLogo from './ClaudeLogo.jsx';
@@ -1237,7 +1238,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
   // Load Cursor default model from config
   useEffect(() => {
     if (provider === 'cursor') {
-      fetch('/api/cursor/config')
+      fetch(getApiUrl('cursor/config'))
       .then(res => res.json())
       .then(data => {
         if (data.success && data.config?.model?.modelId) {
@@ -1328,7 +1329,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
     if (!projectPath || !sessionId) return [];
     setIsLoadingSessionMessages(true);
     try {
-      const url = `/api/cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
+      const url = `cursor/sessions/${encodeURIComponent(sessionId)}?projectPath=${encodeURIComponent(projectPath)}`;
       const res = await authenticatedFetch(url);
       if (!res.ok) return [];
       const data = await res.json();
@@ -2680,7 +2681,7 @@ function ChatInterface({ selectedProject, selectedSession, ws, sendMessage, mess
       });
       
       try {
-        const response = await fetch(`/api/projects/${selectedProject.name}/upload-images`, {
+        const response = await authenticatedFetch(`projects/${selectedProject.name}/upload-images`, {
           method: 'POST',
           body: formData
         });

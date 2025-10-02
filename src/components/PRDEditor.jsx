@@ -405,7 +405,7 @@ This document outlines the requirements for building an AI-powered task manageme
       // Ensure filename has .txt extension
       const fullFileName = fileName.endsWith('.txt') || fileName.endsWith('.md') ? fileName : `${fileName}.txt`;
       
-      const response = await authenticatedFetch(`/api/taskmaster/prd/${encodeURIComponent(project?.name)}`, {
+      const response = await authenticatedFetch(`taskmaster/prd/${encodeURIComponent(project?.name)}`, {
         method: 'POST',
         body: JSON.stringify({
           fileName: fullFileName,

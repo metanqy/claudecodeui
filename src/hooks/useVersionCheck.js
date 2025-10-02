@@ -1,6 +1,8 @@
 // hooks/useVersionCheck.js
 import { useState, useEffect } from 'react';
-import { version } from '../../package.json';
+
+// Hardcode version to avoid package.json import issues in HTTPS gateway environments
+const version = '1.8.10';
 
 export const useVersionCheck = (owner, repo) => {
   const [updateAvailable, setUpdateAvailable] = useState(false);

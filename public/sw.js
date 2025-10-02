@@ -1,9 +1,23 @@
 // Service Worker for Claude Code UI PWA
 const CACHE_NAME = 'claude-ui-v2';
+
+// Detect base path from the service worker URL
+const getBasePath = () => {
+  // For sub-path deployment, the service worker will be loaded from the base path
+  const swPath = self.location.pathname;
+  // Extract base path (e.g., '/cc-ui/sw.js' -> '/cc-ui/')
+  return swPath.replace('/sw.js', '/') || '/';
+};
+
+const BASE_PATH = getBasePath();
+
+console.log('Service Worker initialized with base path:', BASE_PATH);
+
 const urlsToCache = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  BASE_PATH,
+  `${BASE_PATH}index.html`,
+  `${BASE_PATH}manifest.json`,
+  // Note: API and WebSocket URLs are intentionally excluded
 ];
 
 // Install event
@@ -19,6 +33,17 @@ self.addEventListener('install', event => {
 
 // Fetch event
 self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+
+  // Skip API requests and WebSocket connections
+  if (url.pathname.includes('/api') ||
+      url.pathname.includes('/ws') ||
+      url.pathname.includes('/shell') ||
+      url.pathname.includes(API_BASE_PATH) ||
+      url.pathname.includes(WS_BASE_PATH)) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request)
       .then(response => {

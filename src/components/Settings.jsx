@@ -4,6 +4,8 @@ import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { X, Plus, Settings as SettingsIcon, Shield, AlertTriangle, Moon, Sun, Server, Edit3, Trash2, Globe, Terminal, Zap, FolderOpen } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
+import { getApiUrl } from '../config/api';
+import { authenticatedFetch } from '../utils/api';
 import { useTasksSettings } from '../contexts/TasksSettingsContext';
 import StandaloneShell from './StandaloneShell';
 import ClaudeLogo from './ClaudeLogo';
@@ -99,7 +101,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
   // Fetch Cursor MCP servers
   const fetchCursorMcpServers = async () => {
     try {
-            const response = await fetch('/api/cursor/mcp', {
+            const response = await fetch(getApiUrl('cursor/mcp'), {
         headers: {
                     'Content-Type': 'application/json'
         }
@@ -120,7 +122,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
   const fetchMcpServers = async () => {
     try {
       // Try to read directly from config files for complete details
-      const configResponse = await fetch('/api/mcp/config/read', {
+      const configResponse = await fetch(getApiUrl('mcp/config/read'), {
         headers: {
                     'Content-Type': 'application/json'
         }
@@ -135,7 +137,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
       }
       
       // Fallback to Claude CLI
-      const cliResponse = await fetch('/api/mcp/cli/list', {
+      const cliResponse = await fetch(getApiUrl('mcp/cli/list'), {
         headers: {
                     'Content-Type': 'application/json'
         }
@@ -167,7 +169,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
       }
       
       // Final fallback to direct config reading
-      const response = await fetch('/api/mcp/servers?scope=user', {
+      const response = await fetch(getApiUrl('mcp/servers?scope=user'), {
         headers: {
                     'Content-Type': 'application/json'
         }
@@ -193,7 +195,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
       }
       
       // Use Claude CLI to add the server
-      const response = await fetch('/api/mcp/cli/add', {
+      const response = await fetch(getApiUrl('mcp/cli/add'), {
         method: 'POST',
         headers: {
                     'Content-Type': 'application/json'
@@ -233,7 +235,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
     try {
             
       // Use Claude CLI to remove the server with proper scope
-      const response = await fetch(`/api/mcp/cli/remove/${serverId}?scope=${scope}`, {
+      const response = await authenticatedFetch(`mcp/cli/remove/${serverId}?scope=${scope}`, {
         method: 'DELETE',
         headers: {
                     'Content-Type': 'application/json'
@@ -260,7 +262,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
 
   const testMcpServer = async (serverId, scope = 'user') => {
     try {
-            const response = await fetch(`/api/mcp/servers/${serverId}/test?scope=${scope}`, {
+            const response = await authenticatedFetch(`mcp/servers/${serverId}/test?scope=${scope}`, {
         method: 'POST',
         headers: {
                     'Content-Type': 'application/json'
@@ -283,7 +285,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
 
   const discoverMcpTools = async (serverId, scope = 'user') => {
     try {
-            const response = await fetch(`/api/mcp/servers/${serverId}/tools?scope=${scope}`, {
+            const response = await authenticatedFetch(`mcp/servers/${serverId}/tools?scope=${scope}`, {
         method: 'POST',
         headers: {
                     'Content-Type': 'application/json'
@@ -472,7 +474,7 @@ function Settings({ isOpen, onClose, projects = [] }) {
     try {
       if (mcpFormData.importMode === 'json') {
         // Use JSON import endpoint
-                const response = await fetch('/api/mcp/cli/add-json', {
+                const response = await fetch(getApiUrl('mcp/cli/add-json'), {
           method: 'POST',
           headers: {
                         'Content-Type': 'application/json'

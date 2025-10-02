@@ -2,22 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/cc-ui/favicon.svg" />
+    <link rel="icon" type="image/png" href="/cc-ui/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Claude Code UI</title>
     
     <!-- PWA Manifest -->
-    <link rel="manifest" href="/manifest.json" />
-    
+    <link rel="manifest" href="/cc-ui/manifest.json" />
+
     <!-- iOS Safari PWA Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Claude UI" />
-    
+
     <!-- iOS Safari Icons -->
-    <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/cc-ui/icons/icon-152x152.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/cc-ui/icons/icon-192x192.png" />
     
     <!-- Theme Color -->
     <meta name="theme-color" content="#ffffff" />
@@ -28,25 +28,60 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/cc-ui/src/main.jsx"></script>
     
-    <!-- Service Worker Registration - Temporarily Disabled -->
+    <!-- Service Worker Completely Disabled for HTTPS Gateway Compatibility -->
     <script>
-      // Service Worker temporarily disabled due to caching issues after removing authentication
-      console.log('Service Worker temporarily disabled');
-      /*
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(registration => {
-              console.log('SW registered: ', registration);
-            })
-            .catch(registrationError => {
-              console.log('SW registration failed: ', registrationError);
-            });
-        });
-      }
-      */
+      // Service Worker completely disabled to prevent caching issues with HTTPS gateways
+      // and mixed content problems in development environments
+      console.log('Service Worker disabled for HTTPS gateway compatibility');
+
+      // Disable Vite HMR WebSocket connections before Vite client loads
+      (function() {
+        // Override WebSocket constructor to prevent Vite HMR connections
+        const OriginalWebSocket = window.WebSocket;
+        window.WebSocket = function(url, protocols) {
+          console.log('Vite HMR WebSocket blocked for HTTPS gateway compatibility:', url);
+          // Return a dummy WebSocket that immediately closes
+          const dummyWS = {
+            readyState: 3, // CLOSED
+            CONNECTING: 0,
+            OPEN: 1,
+            CLOSING: 2,
+            CLOSED: 3,
+            url: url,
+            protocol: protocols || '',
+            extensions: '',
+            bufferedAmount: 0,
+            binaryType: 'blob',
+            close: function() {},
+            send: function() {},
+            addEventListener: function() {},
+            removeEventListener: function() {},
+            dispatchEvent: function() {},
+            onopen: null,
+            onclose: null,
+            onmessage: null,
+            onerror: null
+          };
+
+          // Trigger error callback asynchronously
+          setTimeout(() => {
+            if (this.onerror) {
+              this.onerror({ type: 'error' });
+            }
+          }, 0);
+
+          return dummyWS;
+        };
+
+        // Also override window.webkitWebSocket if it exists
+        if ('webkitWebSocket' in window) {
+          window.webkitWebSocket = window.WebSocket;
+        }
+
+        console.log('Vite HMR WebSocket disabled at page load');
+      })();
     </script>
   </body>
 </html>

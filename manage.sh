@@ -94,7 +94,7 @@ start_service() {
     if [ "$mode" = "production" ]; then
         NODE_ENV=production nohup npm run start > "$LOG_FILE" 2>&1 &
     else
-        nohup npm run server > "$LOG_FILE" 2>&1 &
+        nohup npm run dev > "$LOG_FILE" 2>&1 &
     fi
     local pid=$!
 

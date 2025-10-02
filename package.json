@@ -21,12 +21,13 @@
     "url": "https://github.com/siteboon/claudecodeui/issues"
   },
   "scripts": {
-    "dev": "concurrently --kill-others \"npm run server\" \"npm run client\"",
+    "validate-config": "node scripts/validate-config.js",
+    "dev": "npm run validate-config && concurrently --kill-others \"npm run server\" \"npm run client\"",
     "server": "node server/index.js",
     "client": "vite --host",
-    "build": "vite build",
+    "build": "npm run validate-config && vite build",
     "preview": "vite preview",
-    "start": "npm run build && npm run server",
+    "start": "npm run validate-config && npm run build && npm run server",
     "release": "release-it"
   },
   "keywords": [

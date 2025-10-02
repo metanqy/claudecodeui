@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Terminal } from 'xterm';
 import { FitAddon } from 'xterm-addon-fit';
+import { getApiUrl } from '../config/api';
 import { ClipboardAddon } from '@xterm/addon-clipboard';
 import { WebglAddon } from '@xterm/addon-webgl';
 import 'xterm/css/xterm.css';
@@ -379,13 +380,20 @@ function Shell({ selectedProject, selectedSession, isActive, initialCommand, isP
 
   // WebSocket connection function (called manually)
   const connectWebSocket = async () => {
+    // Check if WebSocket is disabled in development mode
+    if (import.meta.env.__DISABLE_WS__ === 'true') {
+      console.log('Shell WebSocket is disabled in development mode for HTTPS gateway compatibility');
+      setIsConnecting(false);
+      return;
+    }
+
     if (isConnecting || isConnected) return;
 
     try {
       // Fetch server configuration to get the correct WebSocket URL
       let wsBaseUrl;
       try {
-        const configResponse = await fetch('/api/config');
+        const configResponse = await fetch(getApiUrl('config'));
         const config = await configResponse.json();
         wsBaseUrl = config.wsUrl;
         

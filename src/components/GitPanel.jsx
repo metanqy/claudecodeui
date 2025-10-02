@@ -64,7 +64,7 @@ function GitPanel({ selectedProject, isMobile }) {
     
     setIsLoading(true);
     try {
-      const response = await authenticatedFetch(`/api/git/status?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(`git/status?project=${encodeURIComponent(selectedProject.name)}`);
       const data = await response.json();
       
       
@@ -101,7 +101,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const fetchBranches = async () => {
     try {
-      const response = await authenticatedFetch(`/api/git/branches?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(`git/branches?project=${encodeURIComponent(selectedProject.name)}`);
       const data = await response.json();
       
       if (!data.error && data.branches) {
@@ -116,7 +116,7 @@ function GitPanel({ selectedProject, isMobile }) {
     if (!selectedProject) return;
     
     try {
-      const response = await authenticatedFetch(`/api/git/remote-status?project=${encodeURIComponent(selectedProject.name)}`);
+      const response = await authenticatedFetch(`git/remote-status?project=${encodeURIComponent(selectedProject.name)}`);
       const data = await response.json();
       
       if (!data.error) {
@@ -132,7 +132,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const switchBranch = async (branchName) => {
     try {
-      const response = await authenticatedFetch('/api/git/checkout', {
+      const response = await authenticatedFetch('git/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -159,7 +159,7 @@ function GitPanel({ selectedProject, isMobile }) {
     
     setIsCreatingBranch(true);
     try {
-      const response = await authenticatedFetch('/api/git/create-branch', {
+      const response = await authenticatedFetch('git/create-branch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -189,7 +189,7 @@ function GitPanel({ selectedProject, isMobile }) {
   const handleFetch = async () => {
     setIsFetching(true);
     try {
-      const response = await authenticatedFetch('/api/git/fetch', {
+      const response = await authenticatedFetch('git/fetch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -215,7 +215,7 @@ function GitPanel({ selectedProject, isMobile }) {
   const handlePull = async () => {
     setIsPulling(true);
     try {
-      const response = await authenticatedFetch('/api/git/pull', {
+      const response = await authenticatedFetch('git/pull', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -242,7 +242,7 @@ function GitPanel({ selectedProject, isMobile }) {
   const handlePush = async () => {
     setIsPushing(true);
     try {
-      const response = await authenticatedFetch('/api/git/push', {
+      const response = await authenticatedFetch('git/push', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -269,7 +269,7 @@ function GitPanel({ selectedProject, isMobile }) {
   const handlePublish = async () => {
     setIsPublishing(true);
     try {
-      const response = await authenticatedFetch('/api/git/publish', {
+      const response = await authenticatedFetch('git/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -296,7 +296,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const discardChanges = async (filePath) => {
     try {
-      const response = await authenticatedFetch('/api/git/discard', {
+      const response = await authenticatedFetch('git/discard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -324,7 +324,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const deleteUntrackedFile = async (filePath) => {
     try {
-      const response = await authenticatedFetch('/api/git/delete-untracked', {
+      const response = await authenticatedFetch('git/delete-untracked', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -384,7 +384,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const fetchFileDiff = async (filePath) => {
     try {
-      const response = await authenticatedFetch(`/api/git/diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`);
+      const response = await authenticatedFetch(`git/diff?project=${encodeURIComponent(selectedProject.name)}&file=${encodeURIComponent(filePath)}`);
       const data = await response.json();
       
       if (!data.error && data.diff) {
@@ -400,7 +400,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const fetchRecentCommits = async () => {
     try {
-      const response = await authenticatedFetch(`/api/git/commits?project=${encodeURIComponent(selectedProject.name)}&limit=10`);
+      const response = await authenticatedFetch(`git/commits?project=${encodeURIComponent(selectedProject.name)}&limit=10`);
       const data = await response.json();
       
       if (!data.error && data.commits) {
@@ -413,7 +413,7 @@ function GitPanel({ selectedProject, isMobile }) {
 
   const fetchCommitDiff = async (commitHash) => {
     try {
-      const response = await authenticatedFetch(`/api/git/commit-diff?project=${encodeURIComponent(selectedProject.name)}&commit=${commitHash}`);
+      const response = await authenticatedFetch(`git/commit-diff?project=${encodeURIComponent(selectedProject.name)}&commit=${commitHash}`);
       const data = await response.json();
       
       if (!data.error && data.diff) {
@@ -430,7 +430,7 @@ function GitPanel({ selectedProject, isMobile }) {
   const generateCommitMessage = async () => {
     setIsGeneratingMessage(true);
     try {
-      const response = await authenticatedFetch('/api/git/generate-commit-message', {
+      const response = await authenticatedFetch('git/generate-commit-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -497,7 +497,7 @@ function GitPanel({ selectedProject, isMobile }) {
     
     setIsCommitting(true);
     try {
-      const response = await authenticatedFetch('/api/git/commit', {
+      const response = await authenticatedFetch('git/commit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

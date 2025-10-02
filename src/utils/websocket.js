@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { getApiUrl, getAbsoluteWsUrl } from '../config/api';
 
 export function useWebSocket() {
   const [ws, setWs] = useState(null);
@@ -8,7 +9,7 @@ export function useWebSocket() {
 
   useEffect(() => {
     connect();
-    
+
     return () => {
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
@@ -20,32 +21,53 @@ export function useWebSocket() {
   }, []); // Keep dependency array but add proper cleanup
 
   const connect = async () => {
+    // Check if WebSocket is disabled in development mode
+    if (import.meta.env.__DISABLE_WS__ === 'true') {
+      console.log('WebSocket is disabled in development mode for HTTPS gateway compatibility');
+      return;
+    }
+
     try {
       // Fetch server configuration to get the correct WebSocket URL
       let wsBaseUrl;
       try {
-        const configResponse = await fetch('/api/config');
+        console.log('Fetching config from:', getApiUrl('config'));
+        const configResponse = await fetch(getApiUrl('config'));
+
+        if (!configResponse.ok) {
+          throw new Error(`HTTP ${configResponse.status}: ${configResponse.statusText}`);
+        }
+
         const config = await configResponse.json();
         wsBaseUrl = config.wsUrl;
+        console.log('WebSocket config received:', wsBaseUrl);
 
-        // If the config returns localhost but we're not on localhost, use current host but with API server port
+        // If the config returns localhost but we're not on localhost, adjust the host
         if (wsBaseUrl.includes('localhost') && !window.location.hostname.includes('localhost')) {
-          console.warn('Config returned localhost, using current host with API server port instead');
+          console.warn('Config returned localhost, adjusting for current host:', window.location.hostname);
           const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-          // For development, API server is typically on port 3002 when Vite is on 3001
-          const apiPort = window.location.port === '3001' ? '3002' : window.location.port;
-          wsBaseUrl = `${protocol}//${window.location.hostname}:${apiPort}`;
+          const currentHost = window.location.hostname;
+          const currentPort = window.location.port;
+
+          // Extract the path from wsBaseUrl and reconstruct with current host
+          const wsUrlPath = wsBaseUrl.replace(/^w?s?:\/\/[^\/]+/, '');
+          wsBaseUrl = `${protocol}//${currentHost}:${currentPort}${wsUrlPath}`;
         }
       } catch (error) {
-        console.warn('Could not fetch server config, falling back to current host with API server port');
+        console.error('Failed to fetch server config:', error);
+        console.warn('Using fallback WebSocket URL based on current location');
+
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        // For development, API server is typically on port 3002 when Vite is on 3001
-        const apiPort = window.location.port === '3001' ? '3002' : window.location.port;
-        wsBaseUrl = `${protocol}//${window.location.hostname}:${apiPort}`;
+        const host = window.location.host;
+        const wsBase = getWsUrl(''); // This returns the WS_BASE_PATH from config
+
+        // Construct fallback URL
+        wsBaseUrl = `${protocol}//${host}${wsBase}`;
+        console.log('Fallback WebSocket URL:', wsBaseUrl);
       }
 
-      // WebSocket URL without token
-      const wsUrl = `${wsBaseUrl}/ws`;
+      // WebSocket URL using absolute URL with wsBaseUrl from config
+      const wsUrl = getAbsoluteWsUrl('ws', wsBaseUrl);
       const websocket = new WebSocket(wsUrl);
 
       websocket.onopen = () => {
